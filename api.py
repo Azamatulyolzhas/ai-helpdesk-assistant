@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from helpdesk.agent import classify_ticket
 from helpdesk.config import ConfigError, get_settings
+from helpdesk.llm_client import create_llm_client
 from helpdesk.errors import (
     HelpDeskError,
     LLMAuthError,
@@ -80,18 +81,29 @@ def health() -> dict:
         return _health_cache["result"]
 
     try:
-        from helpdesk.llm_client import GeminiClient
-
-        settings = get_settings()
-        GeminiClient(settings).check_model()
-        result = {"status": "ok", "llm": "available", "model": settings.model}
-    except (ConfigError, HelpDeskError) as exc:
-        model = None
-        try:
-            model = get_settings().model
-        except ConfigError:
-            pass
-        result = {"status": "ok", "llm": "unavailable", "model": model, "detail": str(exc)}
+        llm = create_llm_client(get_settings())
+    except ConfigError as exc:
+        result = {"status": "ok", "llm": "unavailable", "model": None, "detail": str(exc)}
+    else:
+        providers = []
+        for client in llm.clients:
+            try:
+                client.check()
+                providers.append({"name": client.name, "model": client.model, "available": True})
+            except HelpDeskError as exc:
+                providers.append({"name": client.name, "model": client.model,
+                                  "available": False, "detail": str(exc)})
+        working = [p for p in providers if p["available"]]
+        result = {
+            "status": "ok",
+            "llm": "available" if working else "unavailable",
+            # model — кто ответит первым; fallback — резервные провайдеры
+            "model": working[0]["model"] if working else None,
+            "fallback": [p["model"] for p in working[1:]],
+            "providers": providers,
+        }
+        if not working:
+            result["detail"] = " ".join(p["detail"] for p in providers)
 
     _health_cache.update(checked_at=now, result=result)
     return result

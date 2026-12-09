@@ -25,6 +25,7 @@ def test_index_page_is_served():
 
 def test_health_without_key_reports_unavailable(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     api._health_cache.update(checked_at=0.0, result=None)
 
     body = client.get("/api/health").json()

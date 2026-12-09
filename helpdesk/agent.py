@@ -17,7 +17,14 @@ from helpdesk.config import get_max_ticket_length, get_settings
 from helpdesk.errors import LLMResponseError
 from helpdesk.prompts import SYSTEM_PROMPT, build_fix_message, build_messages
 from helpdesk.sanitizer import prepare_ticket
-from helpdesk.schemas import ASSIGNMENT_GROUPS, LLMAnalysis, Status, TicketCard
+from helpdesk.schemas import (
+    ASSIGNMENT_GROUPS,
+    LLMAnalysis,
+    Priority,
+    Scope,
+    Status,
+    TicketCard,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,24 +40,28 @@ WARNING_MESSAGES = {
     "инструкции ассистента: она проигнорирована, приоритет определён по влиянию.",
     "low_confidence": "Низкая уверенность модели: проверьте классификацию вручную.",
     "not_it_request": "Обращение не относится к IT: перенаправьте его в профильную службу.",
+    "priority_review": "Модель указала обходной путь для одного пользователя, но поставила "
+    "высокий приоритет: проверьте приоритет вручную.",
 }
 
 
 def classify_ticket(text: str, llm=None) -> TicketCard:
     """Главная функция: анализирует обращение и возвращает карточку заявки.
 
-    llm: объект с методом generate(); по умолчанию GeminiClient.
+    llm: объект с методом generate(); по умолчанию цепочка Groq → Gemini.
     Тесты передают сюда фейковый клиент.
     """
     prepared = prepare_ticket(text, max_length=get_max_ticket_length())
 
     if llm is None:
-        from helpdesk.llm_client import GeminiClient
+        from helpdesk.llm_client import create_llm_client
 
-        llm = GeminiClient(get_settings())
+        llm = create_llm_client(get_settings())
 
     analysis = _ask_llm(llm, prepared.text)
-    return build_card(analysis, prepared.flags)
+    card = build_card(analysis, prepared.flags)
+    card.llm_model = getattr(llm, "last_model", None)  # какая модель ответила
+    return card
 
 
 def _ask_llm(llm, ticket_text: str) -> LLMAnalysis:
@@ -85,10 +96,11 @@ def _short_errors(exc: ValidationError) -> str:
 
 def build_card(analysis: LLMAnalysis, input_flags: list[str]) -> TicketCard:
     """Собирает итоговую карточку из ответа LLM и правил маршрутизации."""
-    if not analysis.is_it_request:
-        status = Status.REDIRECTED
-    elif analysis.needs_clarification:
+    # Сначала уточнение: из непонятного текста нельзя заключить, что это не IT.
+    if analysis.needs_clarification:
         status = Status.PENDING_INFO
+    elif not analysis.is_it_request:
+        status = Status.REDIRECTED
     else:
         status = Status.NEW
 
@@ -99,6 +111,14 @@ def build_card(analysis: LLMAnalysis, input_flags: list[str]) -> TicketCard:
         flags.append("low_confidence")
     if not analysis.is_it_request:
         flags.append("not_it_request")
+    # Контроль согласованности ответа LLM: решение модели не меняем,
+    # а подсвечиваем противоречие оператору.
+    if (
+        analysis.workaround_available
+        and analysis.scope == Scope.SINGLE_USER
+        and analysis.priority in (Priority.HIGH, Priority.CRITICAL)
+    ):
+        flags.append("priority_review")
 
     now = datetime.now().astimezone()
     return TicketCard(
@@ -114,6 +134,8 @@ def build_card(analysis: LLMAnalysis, input_flags: list[str]) -> TicketCard:
         recommendations=analysis.recommendations,
         reasoning=analysis.reasoning,
         scope=analysis.scope,
+        workaround=analysis.workaround,
+        workaround_available=analysis.workaround_available,
         key_signals=analysis.key_signals,
         confidence=analysis.confidence,
         needs_clarification=analysis.needs_clarification,

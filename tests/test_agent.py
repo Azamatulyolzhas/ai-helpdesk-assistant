@@ -116,3 +116,26 @@ def test_few_shot_examples_match_schema():
 
     for _, example in FEW_SHOT_EXAMPLES:
         LLMAnalysis(**example)
+
+
+def test_unclear_text_asks_before_redirecting(answer):
+    """Бессмыслица: модель не уверена, что это IT, но сначала нужно уточнить."""
+    answer.update(
+        is_it_request=False, needs_clarification=True, confidence=20,
+        clarifying_questions=["Опишите, пожалуйста, проблему подробнее."],
+    )
+    card = classify_ticket("ывапролд жэ", llm=FakeLLM(to_json(answer)))
+    assert card.status == Status.PENDING_INFO
+
+
+def test_inconsistent_priority_is_flagged_not_changed(answer):
+    """Обходной путь есть, один пользователь, но High: код не меняет приоритет, а предупреждает."""
+    answer.update(workaround_available=True, workaround="Веб-версия", priority="High")
+    card = classify_ticket("Не могу войти в почту", llm=FakeLLM(to_json(answer)))
+    assert card.priority.value == "High"
+    assert "priority_review" in card.flags
+
+
+def test_consistent_priority_has_no_review_flag(answer):
+    card = classify_ticket("Учётка заблокирована", llm=FakeLLM(to_json(answer)))
+    assert "priority_review" not in card.flags

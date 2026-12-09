@@ -397,6 +397,8 @@ textarea[aria-invalid="true"] { border-color: var(--critical-text); }
 .section-title:not(:first-child) { margin-top: 18px; }
 
 .text { color: var(--text-secondary); }
+.workaround { margin-top: 8px; font-size: 14px; }
+.workaround__label { font-weight: 600; color: var(--text); }
 
 .signals { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 

@@ -17,8 +17,9 @@ from helpdesk.agent import classify_ticket  # noqa: E402
 from helpdesk.config import get_settings  # noqa: E402
 from helpdesk.errors import HelpDeskError  # noqa: E402
 
-# Пауза между запросами: у бесплатного тарифа Gemini низкий лимит запросов в минуту.
-DELAY_SECONDS = 6
+# Пауза между запросами: бесплатный Groq даёт 8000 токенов в минуту,
+# а один запрос с few-shot примерами занимает ~4000 токенов.
+DELAY_SECONDS = 20
 
 MANDATORY_CASES = [
     ("Не могу войти в корпоративную почту Outlook.", "Email / Outlook"),
@@ -67,8 +68,13 @@ def run_case(text: str) -> dict:
 
 
 def main() -> None:
-    model = get_settings().model
-    results = {"model": model, "date": datetime.now().isoformat(timespec="seconds"),
+    settings = get_settings()
+    providers = []
+    if settings.groq_api_key:
+        providers.append(f"Groq {settings.groq_model}")
+    if settings.gemini_api_key:
+        providers.append(f"Gemini {settings.gemini_model}")
+    results = {"model": " → ".join(providers), "date": datetime.now().isoformat(timespec="seconds"),
                "mandatory": [], "edge": []}
 
     for number, (text, expected) in enumerate(MANDATORY_CASES, start=1):
@@ -103,13 +109,13 @@ def render_markdown(results: dict) -> str:
     lines = [
         "# Результаты тестовых обращений",
         "",
-        f"Модель: `{results['model']}`, дата прогона: {results['date']}.",
+        f"Провайдеры LLM (по порядку): `{results['model']}`, дата прогона: {results['date']}.",
         "Получено скриптом `python scripts/run_test_cases.py` через реальный API.",
         "",
         "## Обязательные обращения из ТЗ",
         "",
-        "| № | Обращение | Ожидаемая категория | Категория LLM | Тип | Приоритет | Статус |",
-        "|---|---|---|---|---|---|---|",
+        "| № | Обращение | Ожидаемая категория | Категория LLM | Тип | Приоритет | Охват | Статус | Время |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for r in results["mandatory"]:
         if r["ok"]:
@@ -117,11 +123,12 @@ def render_markdown(results: dict) -> str:
             mark = "✅" if r["category_match"] else "❌"
             lines.append(
                 f"| {r['number']} | {r['text']} | {r['expected_category']} | "
-                f"{mark} {c['category']} | {c['type']} | **{c['priority']}** | {c['status']} |"
+                f"{mark} {c['category']} | {c['type']} | **{c['priority']}** | {c['scope']} | "
+                f"{c['status']} | {r['seconds']} с |"
             )
         else:
             lines.append(f"| {r['number']} | {r['text']} | {r['expected_category']} | "
-                         f"ошибка: {r['error']} | | | |")
+                         f"ошибка: {r['error']} | | | | | |")
 
     lines += ["", "### Обоснование приоритетов", ""]
     for r in results["mandatory"]:

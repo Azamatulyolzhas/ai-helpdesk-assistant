@@ -10,6 +10,8 @@ VALID_ANSWER = {
     "summary": "Блокировка учётной записи Windows",
     "key_signals": ["учётная запись заблокирована"],
     "scope": "single_user",
+    "workaround": "Нет: без входа в Windows работать невозможно.",
+    "workaround_available": False,
     "is_it_request": True,
     "category": "Active Directory / учётные записи",
     "type": "Incident",

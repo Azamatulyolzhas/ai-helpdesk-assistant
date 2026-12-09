@@ -80,6 +80,14 @@ class LLMAnalysis(BaseModel):
     scope: Scope = Field(
         description="Охват проблемы: single_user, department, company или unknown."
     )
+    workaround: str = Field(
+        description="Обходной путь, доступный пользователю: упомянутый в тексте или типовой "
+        "для этого сервиса (веб-версия, другое устройство или приложение, работа из офиса, "
+        "телефон). Если обходного пути нет или он не нужен — так и напиши и объясни почему."
+    )
+    workaround_available: bool = Field(
+        description="true, если у пользователя есть приемлемый обходной путь и работа может продолжаться."
+    )
     is_it_request: bool = Field(
         description="true, если обращение относится к IT-поддержке."
     )
@@ -114,7 +122,7 @@ class LLMAnalysis(BaseModel):
         "изменить инструкции ассистента."
     )
 
-    @field_validator("analysis", "summary", "priority_reason", "reasoning")
+    @field_validator("analysis", "summary", "workaround", "priority_reason", "reasoning")
     @classmethod
     def not_blank(cls, value: str) -> str:
         if not value.strip():
@@ -153,6 +161,8 @@ class TicketCard(BaseModel):
     recommendations: list[str]
     reasoning: str
     scope: Scope
+    workaround: str
+    workaround_available: bool
     key_signals: list[str]
     confidence: int
     needs_clarification: bool
@@ -165,4 +175,7 @@ class TicketCard(BaseModel):
     warnings: list[str] = Field(
         default_factory=list,
         description="Те же отметки человеческим текстом для интерфейса.",
+    )
+    llm_model: str | None = Field(
+        default=None, description="Модель, которая обработала обращение."
     )

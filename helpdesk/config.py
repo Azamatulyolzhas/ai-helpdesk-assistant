@@ -1,7 +1,8 @@
 """Настройки приложения из переменных окружения (.env).
 
-Ключ проверяется при обращении к LLM, а не при импорте модуля:
-так UI и тесты запускаются даже без ключа и показывают понятную ошибку.
+Провайдеры LLM: основной — Groq, резервный — Gemini. Работают те, для которых
+задан ключ; нужен хотя бы один. Ключи проверяются при обращении к LLM,
+а не при импорте модуля: так UI и тесты запускаются даже без ключей.
 """
 
 import os
@@ -11,39 +12,51 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+PLACEHOLDER_KEYS = {"", "your-groq-api-key-here", "your-gemini-api-key-here"}
+
 
 class ConfigError(Exception):
-    """Ошибка конфигурации: например, не задан API-ключ."""
+    """Ошибка конфигурации: например, не задан ни один API-ключ."""
 
 
 @dataclass(frozen=True)
 class Settings:
-    api_key: str
-    model: str
-    thinking_level: str
+    groq_api_key: str | None
+    groq_model: str
+    gemini_api_key: str | None
+    gemini_model: str
+    gemini_thinking_level: str
     timeout_seconds: int
     max_retries: int
     max_ticket_length: int
 
 
+def _read_key(name: str) -> str | None:
+    value = os.getenv(name, "").strip()
+    return None if value in PLACEHOLDER_KEYS else value
+
+
 def get_settings() -> Settings:
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key or api_key == "your-gemini-api-key-here":
-        raise ConfigError(
-            "Не задан GEMINI_API_KEY. Скопируйте .env.example в .env и укажите ключ."
-        )
-    return Settings(
-        api_key=api_key,
-        model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
-        # Скрытое «размышление» модели: low даёт ответ за ~3 с вместо ~30 с.
+    settings = Settings(
+        groq_api_key=_read_key("GROQ_API_KEY"),
+        groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
+        gemini_api_key=_read_key("GEMINI_API_KEY"),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
+        # Скрытое «размышление» Gemini: low даёт ответ за ~3 с вместо ~30 с.
         # Явное рассуждение у нас и так есть — поле analysis в JSON.
-        thinking_level=os.getenv("GEMINI_THINKING_LEVEL", "low"),
+        gemini_thinking_level=os.getenv("GEMINI_THINKING_LEVEL", "low"),
         timeout_seconds=int(os.getenv("LLM_TIMEOUT_SECONDS", "30")),
         max_retries=int(os.getenv("LLM_MAX_RETRIES", "2")),
         max_ticket_length=get_max_ticket_length(),
     )
+    if not settings.groq_api_key and not settings.gemini_api_key:
+        raise ConfigError(
+            "Не задан ни GROQ_API_KEY, ни GEMINI_API_KEY. "
+            "Скопируйте .env.example в .env и укажите хотя бы один ключ."
+        )
+    return settings
 
 
 def get_max_ticket_length() -> int:
-    """Отдельно от ключа: длину входа проверяем ещё до вызова LLM."""
+    """Отдельно от ключей: длину входа проверяем ещё до вызова LLM."""
     return int(os.getenv("MAX_TICKET_LENGTH", "4000"))

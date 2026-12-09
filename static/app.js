@@ -86,6 +86,9 @@ async function loadHealth() {
     text.textContent = available ? "LLM подключена" : "LLM недоступна";
     $("llm-status").title = health.detail || "";
     $("model-name").textContent = health.model || "—";
+    $("model-name").title = health.fallback && health.fallback.length
+      ? `Основная модель. Резерв: ${health.fallback.join(", ")}`
+      : "Модель LLM";
   } catch {
     dot.className = "dot dot--error";
     text.textContent = "LLM недоступна";
@@ -225,7 +228,8 @@ function showCard(card) {
   state.currentCard = card;
 
   // Шапка карточки
-  $("ticket-meta").textContent = `${card.ticket_id} · ${formatTime(card.created_at)}`;
+  const meta = [card.ticket_id, formatTime(card.created_at), card.llm_model].filter(Boolean);
+  $("ticket-meta").textContent = meta.join(" · ");
   $("ticket-summary").textContent = card.summary;
 
   const priorityBadge = $("priority-badge");
@@ -245,6 +249,7 @@ function showCard(card) {
   // Обоснование
   $("priority-title").textContent = `Почему ${card.priority}`;
   $("priority-reason").textContent = card.priority_reason;
+  $("workaround").textContent = card.workaround;
   $("reasoning").textContent = card.reasoning;
   $("signals").replaceChildren(
     ...card.key_signals.map((signal) => createElement("span", "signal", `«${signal}»`))
