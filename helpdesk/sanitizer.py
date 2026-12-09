@@ -59,6 +59,9 @@ def prepare_ticket(text: str | None, max_length: int) -> PreparedTicket:
         text = text[:max_length]
         flags.append("text_truncated")
 
+    # Пароль отмечаем отдельно: он скомпрометирован, и оператор должен попросить его сменить.
+    if PASSWORD_RE.search(text):
+        flags.append("password_masked")
     text, masked = mask_sensitive_data(text)
     if masked:
         flags.append("sensitive_data_masked")

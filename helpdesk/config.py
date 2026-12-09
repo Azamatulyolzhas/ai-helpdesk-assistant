@@ -1,7 +1,7 @@
 """Настройки приложения из переменных окружения (.env).
 
-Провайдеры LLM: основной — Groq, резервный — Gemini. Работают те, для которых
-задан ключ; нужен хотя бы один. Ключи проверяются при обращении к LLM,
+Провайдеры LLM: основной — Groq (цепочка из нескольких моделей), резервный — Gemini.
+Работают те, для которых задан ключ; нужен хотя бы один. Ключи проверяются при обращении к LLM,
 а не при импорте модуля: так UI и тесты запускаются даже без ключей.
 """
 
@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+DEFAULT_GROQ_MODELS = "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b"
 PLACEHOLDER_KEYS = {"", "your-groq-api-key-here", "your-gemini-api-key-here"}
 
 
@@ -22,7 +23,7 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class Settings:
     groq_api_key: str | None
-    groq_model: str
+    groq_models: list[str]
     gemini_api_key: str | None
     gemini_model: str
     gemini_thinking_level: str
@@ -39,7 +40,12 @@ def _read_key(name: str) -> str | None:
 def get_settings() -> Settings:
     settings = Settings(
         groq_api_key=_read_key("GROQ_API_KEY"),
-        groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
+        # Несколько моделей Groq по очереди: дневной лимит токенов у каждой свой.
+        groq_models=[
+            model.strip()
+            for model in os.getenv("GROQ_MODELS", DEFAULT_GROQ_MODELS).split(",")
+            if model.strip()
+        ],
         gemini_api_key=_read_key("GEMINI_API_KEY"),
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
         # Скрытое «размышление» Gemini: low даёт ответ за ~3 с вместо ~30 с.

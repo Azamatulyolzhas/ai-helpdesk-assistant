@@ -146,7 +146,9 @@ class GroqClient:
                     retry_after = float(response.headers.get("retry-after", delay))
                     if retry_after > MAX_RETRY_AFTER_SECONDS:
                         # Например, исчерпан дневной лимит — ждать бессмысленно.
-                        raise LLMRateLimitError("Исчерпан лимит запросов к Groq.")
+                        raise LLMRateLimitError(
+                            f"Исчерпан лимит запросов к Groq (повтор через {retry_after:.0f} с)."
+                        )
                     last_error = LLMRateLimitError(
                         "Превышен лимит запросов к LLM. Подождите минуту и повторите."
                     )
@@ -293,8 +295,8 @@ class FallbackClient:
                 self.last_model = client.model
                 return text
             except LLMError as exc:
-                logger.warning("Провайдер %s не ответил: %s", client.name, exc)
-                failures.append((client.name, exc))
+                logger.warning("Модель %s не ответила: %s", client.model, exc)
+                failures.append((client.model, exc))
 
         if len(failures) == 1:
             raise failures[0][1]
@@ -304,13 +306,14 @@ class FallbackClient:
 
 
 def create_llm_client(settings: Settings) -> FallbackClient:
-    """Собирает цепочку провайдеров: Groq → Gemini (только те, у которых есть ключ)."""
+    """Собирает цепочку: модели Groq по очереди → Gemini (только провайдеры с ключом)."""
     clients = []
     if settings.groq_api_key:
-        clients.append(GroqClient(
-            settings.groq_api_key, settings.groq_model,
-            settings.timeout_seconds, settings.max_retries,
-        ))
+        for model in settings.groq_models:
+            clients.append(GroqClient(
+                settings.groq_api_key, model,
+                settings.timeout_seconds, settings.max_retries,
+            ))
     if settings.gemini_api_key:
         clients.append(GeminiClient(
             settings.gemini_api_key, settings.gemini_model, settings.gemini_thinking_level,

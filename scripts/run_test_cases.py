@@ -71,7 +71,7 @@ def main() -> None:
     settings = get_settings()
     providers = []
     if settings.groq_api_key:
-        providers.append(f"Groq {settings.groq_model}")
+        providers += [f"Groq {model}" for model in settings.groq_models]
     if settings.gemini_api_key:
         providers.append(f"Gemini {settings.gemini_model}")
     results = {"model": " → ".join(providers), "date": datetime.now().isoformat(timespec="seconds"),
@@ -94,6 +94,12 @@ def main() -> None:
         if text.strip():
             time.sleep(DELAY_SECONDS)
 
+    if not any(r["ok"] for r in results["mandatory"]):
+        # LLM недоступна (лимиты, сеть) — не затираем прошлые результаты ошибками.
+        print("LLM не ответила ни на одно обращение — results/ не перезаписан.")
+        print(results["mandatory"][0]["error"])
+        sys.exit(1)
+
     out_dir = ROOT / "results"
     out_dir.mkdir(exist_ok=True)
     (out_dir / "test_results.json").write_text(
@@ -114,8 +120,8 @@ def render_markdown(results: dict) -> str:
         "",
         "## Обязательные обращения из ТЗ",
         "",
-        "| № | Обращение | Ожидаемая категория | Категория LLM | Тип | Приоритет | Охват | Статус | Время |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| № | Обращение | Ожидаемая категория | Категория LLM | Тип | Приоритет | Охват | Статус | Модель | Время |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in results["mandatory"]:
         if r["ok"]:
@@ -124,11 +130,11 @@ def render_markdown(results: dict) -> str:
             lines.append(
                 f"| {r['number']} | {r['text']} | {r['expected_category']} | "
                 f"{mark} {c['category']} | {c['type']} | **{c['priority']}** | {c['scope']} | "
-                f"{c['status']} | {r['seconds']} с |"
+                f"{c['status']} | {c['llm_model']} | {r['seconds']} с |"
             )
         else:
             lines.append(f"| {r['number']} | {r['text']} | {r['expected_category']} | "
-                         f"ошибка: {r['error']} | | | | | |")
+                         f"ошибка: {r['error']} | | | | | | |")
 
     lines += ["", "### Обоснование приоритетов", ""]
     for r in results["mandatory"]:

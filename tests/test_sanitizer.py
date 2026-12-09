@@ -46,4 +46,11 @@ def test_mention_of_password_without_value_is_not_masked():
 def test_flag_is_set_when_data_masked():
     prepared = prepare_ticket("Не могу войти, пароль: abc123", max_length=1000)
     assert "sensitive_data_masked" in prepared.flags
+    assert "password_masked" in prepared.flags
     assert "abc123" not in prepared.text
+
+
+def test_email_only_does_not_set_password_flag():
+    prepared = prepare_ticket("Пишите на ivan@corp.ru, не работает почта", max_length=1000)
+    assert "sensitive_data_masked" in prepared.flags
+    assert "password_masked" not in prepared.flags

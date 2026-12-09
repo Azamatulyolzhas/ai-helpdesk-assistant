@@ -241,3 +241,17 @@ def test_fallback_reports_every_provider_when_all_fail():
         llm.generate("s", MESSAGES, LLMAnalysis)
     assert "лимит Groq" in str(exc_info.value)
     assert "Gemini 503" in str(exc_info.value)
+
+
+def test_chain_order_groq_models_then_gemini(monkeypatch):
+    from helpdesk.config import get_settings
+    from helpdesk.llm_client import create_llm_client
+
+    monkeypatch.setenv("GROQ_API_KEY", "g")
+    monkeypatch.setenv("GEMINI_API_KEY", "m")
+    monkeypatch.setenv("GROQ_MODELS", "model-a, model-b")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-x")
+
+    llm = create_llm_client(get_settings())
+
+    assert [c.model for c in llm.clients] == ["model-a", "model-b", "gemini-x"]
