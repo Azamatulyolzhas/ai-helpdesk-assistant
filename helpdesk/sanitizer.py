@@ -12,14 +12,26 @@ from helpdesk.errors import TicketInputError
 
 MIN_MEANINGFUL_CHARS = 3
 
-# «пароль: Qwerty123», «пароль от почты = abc», «password: x»
+# Пароль в тексте обращения. Два варианта (проверяются по порядку):
+# 1) без разделителя, если сразу за словом идёт токен с цифрой или спецсимволом:
+#    «мой пароль Qwerty123 не подходит»;
+# 2) с разделителем «:», «=», «—», « - »: «пароль: Qwerty123», «пароль от 1С — Qwerty123».
+# «забыл пароль» и «сбросить пароль от почты» не совпадают: значения нет.
+SECRET_TOKEN = r"\S*[\d!@#$%^&*_+=~]\S*"
 PASSWORD_RE = re.compile(
-    r"(парол\w*|password|passwd|pwd)([^:=\n]{0,30}?)\s*[:=]\s*\S+",
+    r"(?P<word>парол\w*|password|passwd|pwd)"
+    r"(?:"
+    r"(?P<space>\s+)" + SECRET_TOKEN +
+    r"|"
+    r"(?P<middle>[^:=—–\n]{0,30}?)(?P<sep>\s*[:=—–]\s*|\s+-\s+)\S+"
+    r")",
     re.IGNORECASE,
 )
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-# Российские номера: +7 (999) 123-45-67, 89991234567 и т.п.
+# Номера +7 / 8: +7 (999) 123-45-67, +7 701 234 56 78, 87012345678 и т.п.
 PHONE_RE = re.compile(r"(?:\+7|\b8)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}\b")
+# ИИН (Казахстан): ровно 12 цифр отдельным словом
+IIN_RE = re.compile(r"\b\d{12}\b")
 # 16-значный номер карты (с пробелами/дефисами или без)
 CARD_RE = re.compile(r"\b(?:\d{4}[\s-]?){3}\d{4}\b")
 
@@ -30,13 +42,21 @@ class PreparedTicket:
     flags: list[str] = field(default_factory=list)
 
 
+def _mask_password(match: re.Match) -> str:
+    """Оставляет слово «пароль» и разделитель, заменяет только значение."""
+    if match.group("space") is not None:
+        return f"{match.group('word')}{match.group('space')}[СКРЫТО]"
+    return f"{match.group('word')}{match.group('middle')}{match.group('sep')}[СКРЫТО]"
+
+
 def mask_sensitive_data(text: str) -> tuple[str, bool]:
-    """Заменяет пароли, email, телефоны и номера карт на метки.
+    """Заменяет пароли, email, телефоны, номера карт и ИИН на метки.
 
     Возвращает (текст, были_ли_замены).
     """
-    masked = PASSWORD_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}: [СКРЫТО]", text)
+    masked = PASSWORD_RE.sub(_mask_password, text)
     masked = CARD_RE.sub("[НОМЕР КАРТЫ СКРЫТ]", masked)
+    masked = IIN_RE.sub("[ИИН СКРЫТ]", masked)
     masked = EMAIL_RE.sub("[EMAIL СКРЫТ]", masked)
     masked = PHONE_RE.sub("[ТЕЛЕФОН СКРЫТ]", masked)
     return masked, masked != text
