@@ -1,15 +1,23 @@
-"""REST API поверх того же ядра classify_ticket().
+"""Веб-приложение: страница интерфейса + REST API поверх ядра classify_ticket().
 
 Запуск: uvicorn api:app --reload
+Интерфейс: http://127.0.0.1:8000
 Документация (Swagger): http://127.0.0.1:8000/docs
 """
 
-from fastapi import FastAPI, HTTPException
+import time
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from helpdesk.agent import classify_ticket
-from helpdesk.config import ConfigError
+from helpdesk.config import ConfigError, get_settings
 from helpdesk.errors import (
+    HelpDeskError,
     LLMAuthError,
     LLMRateLimitError,
     LLMResponseError,
@@ -18,14 +26,18 @@ from helpdesk.errors import (
 )
 from helpdesk.schemas import TicketCard
 
+STATIC_DIR = Path(__file__).parent / "static"
+HEALTH_CACHE_SECONDS = 60
+
 app = FastAPI(
     title="AI HelpDesk Assistant API",
     description="Классификация обращений в IT-поддержку с помощью LLM.",
     version="1.0.0",
 )
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
-class TicketRequest(BaseModel):
+class AnalyzeRequest(BaseModel):
     text: str = Field(
         max_length=20_000,
         examples=["Не могу войти в Windows: система сообщает, что учётная запись заблокирована."],
@@ -43,13 +55,50 @@ ERROR_STATUS_CODES = {
 }
 
 
-@app.get("/health")
+@app.exception_handler(RequestValidationError)
+def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI по умолчанию отдаёт detail списком; фронту нужен единый формат — строка."""
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Некорректный запрос: нужно поле text — строка до 20 000 символов."},
+    )
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+# Кеш проверки LLM, чтобы не обращаться к провайдеру при каждом открытии страницы.
+_health_cache: dict = {"checked_at": 0.0, "result": None}
+
+
+@app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok"}
+    now = time.monotonic()
+    if _health_cache["result"] and now - _health_cache["checked_at"] < HEALTH_CACHE_SECONDS:
+        return _health_cache["result"]
+
+    try:
+        from helpdesk.llm_client import GeminiClient
+
+        settings = get_settings()
+        GeminiClient(settings).check_model()
+        result = {"status": "ok", "llm": "available", "model": settings.model}
+    except (ConfigError, HelpDeskError) as exc:
+        model = None
+        try:
+            model = get_settings().model
+        except ConfigError:
+            pass
+        result = {"status": "ok", "llm": "unavailable", "model": model, "detail": str(exc)}
+
+    _health_cache.update(checked_at=now, result=result)
+    return result
 
 
-@app.post("/tickets/classify", response_model=TicketCard)
-def classify(request: TicketRequest) -> TicketCard:
+@app.post("/api/analyze", response_model=TicketCard)
+def analyze(request: AnalyzeRequest) -> TicketCard:
     try:
         return classify_ticket(request.text)
     except tuple(ERROR_STATUS_CODES) as exc:

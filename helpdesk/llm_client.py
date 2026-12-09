@@ -38,6 +38,22 @@ class GeminiClient:
             http_options=types.HttpOptions(timeout=settings.timeout_seconds * 1000),
         )
 
+    def check_model(self) -> None:
+        """Лёгкая проверка доступности: запрос метаданных модели, без генерации.
+
+        Бросает LLMError, если ключ не работает или модель недоступна.
+        """
+        try:
+            self.client.models.get(model=self.model)
+        except errors.APIError as exc:
+            if exc.code == 429:
+                raise LLMRateLimitError("Превышен лимит запросов к LLM.") from exc
+            raise LLMUnavailableError(
+                f"Модель {self.model} недоступна (HTTP {exc.code})."
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise LLMUnavailableError("Нет соединения с сервисом LLM.") from exc
+
     def generate(
         self,
         system_prompt: str,

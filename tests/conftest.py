@@ -7,12 +7,15 @@ import pytest
 
 VALID_ANSWER = {
     "analysis": "Один пользователь не может войти в Windows, учётная запись заблокирована.",
+    "summary": "Блокировка учётной записи Windows",
+    "key_signals": ["учётная запись заблокирована"],
+    "scope": "single_user",
     "is_it_request": True,
     "category": "Active Directory / учётные записи",
     "type": "Incident",
     "priority": "High",
     "priority_reason": "Сотрудник не может начать работу, обходного пути нет.",
-    "confidence": "high",
+    "confidence": 90,
     "needs_clarification": False,
     "clarifying_questions": [],
     "additional_issues": [],

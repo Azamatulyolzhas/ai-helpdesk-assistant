@@ -8,6 +8,8 @@
 """
 
 import logging
+import uuid
+from datetime import datetime
 
 from pydantic import ValidationError
 
@@ -15,17 +17,23 @@ from helpdesk.config import get_max_ticket_length, get_settings
 from helpdesk.errors import LLMResponseError
 from helpdesk.prompts import SYSTEM_PROMPT, build_fix_message, build_messages
 from helpdesk.sanitizer import prepare_ticket
-from helpdesk.schemas import (
-    ASSIGNMENT_GROUPS,
-    Confidence,
-    LLMAnalysis,
-    Status,
-    TicketCard,
-)
+from helpdesk.schemas import ASSIGNMENT_GROUPS, LLMAnalysis, Status, TicketCard
 
 logger = logging.getLogger(__name__)
 
 MAX_FIX_ATTEMPTS = 2  # сколько раз просим LLM исправить невалидный ответ
+LOW_CONFIDENCE_THRESHOLD = 60  # ниже этого считаем уверенность модели низкой
+
+# Тексты предупреждений для интерфейса по машинным кодам флагов.
+WARNING_MESSAGES = {
+    "sensitive_data_masked": "В тексте были пароль или персональные данные: "
+    "они скрыты до отправки в LLM.",
+    "text_truncated": "Текст обращения слишком длинный и был обрезан.",
+    "priority_manipulation_attempt": "Обнаружена попытка задать приоритет или изменить "
+    "инструкции ассистента: она проигнорирована, приоритет определён по влиянию.",
+    "low_confidence": "Низкая уверенность модели: проверьте классификацию вручную.",
+    "not_it_request": "Обращение не относится к IT: перенаправьте его в профильную службу.",
+}
 
 
 def classify_ticket(text: str, llm=None) -> TicketCard:
@@ -80,19 +88,23 @@ def build_card(analysis: LLMAnalysis, input_flags: list[str]) -> TicketCard:
     if not analysis.is_it_request:
         status = Status.REDIRECTED
     elif analysis.needs_clarification:
-        status = Status.AWAITING_INFO
+        status = Status.PENDING_INFO
     else:
         status = Status.NEW
 
     flags = list(input_flags)
     if analysis.priority_manipulation_attempt:
         flags.append("priority_manipulation_attempt")
-    if analysis.confidence == Confidence.LOW:
+    if analysis.confidence < LOW_CONFIDENCE_THRESHOLD:
         flags.append("low_confidence")
     if not analysis.is_it_request:
         flags.append("not_it_request")
 
+    now = datetime.now().astimezone()
     return TicketCard(
+        ticket_id=f"HD-{now:%Y%m%d}-{uuid.uuid4().hex[:6].upper()}",
+        created_at=now.isoformat(timespec="seconds"),
+        summary=analysis.summary,
         category=analysis.category,
         type=analysis.type,
         priority=analysis.priority,
@@ -101,9 +113,12 @@ def build_card(analysis: LLMAnalysis, input_flags: list[str]) -> TicketCard:
         status=status,
         recommendations=analysis.recommendations,
         reasoning=analysis.reasoning,
+        scope=analysis.scope,
+        key_signals=analysis.key_signals,
         confidence=analysis.confidence,
         needs_clarification=analysis.needs_clarification,
         clarifying_questions=analysis.clarifying_questions,
         additional_issues=analysis.additional_issues,
         flags=flags,
+        warnings=[WARNING_MESSAGES[flag] for flag in flags],
     )
