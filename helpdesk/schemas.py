@@ -10,7 +10,7 @@
 
 from enum import Enum
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class Category(str, Enum):
@@ -114,6 +114,14 @@ class LLMAnalysis(BaseModel):
         if not value:
             raise ValueError("нужна хотя бы одна рекомендация")
         return value
+
+    @model_validator(mode="after")
+    def questions_when_unclear(self) -> "LLMAnalysis":
+        if self.needs_clarification and not self.clarifying_questions:
+            raise ValueError(
+                "needs_clarification = true, но clarifying_questions пустой"
+            )
+        return self
 
 
 class TicketCard(BaseModel):
