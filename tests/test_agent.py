@@ -109,6 +109,18 @@ def test_confident_clarification_is_sent_back_for_fix(answer):
     assert card.confidence == 40
 
 
+def test_few_shot_examples_do_not_overlap_mandatory_cases():
+    """Примеры не должны подсказывать ответы на 5 тестов из ТЗ: другие сервисы и тексты."""
+    from helpdesk.prompts import FEW_SHOT_EXAMPLES
+    from scripts.run_test_cases import MANDATORY_CASES
+
+    test_texts = {text for text, _ in MANDATORY_CASES}
+    services = ["outlook", "vpn", "windows", "teams", "корпоративн"]
+    for example_text, _ in FEW_SHOT_EXAMPLES:
+        assert example_text not in test_texts
+        assert not any(word in example_text.lower() for word in services), example_text
+
+
 def test_few_shot_clarification_examples_have_low_confidence():
     from helpdesk.prompts import FEW_SHOT_EXAMPLES
     from helpdesk.schemas import LOW_CONFIDENCE_THRESHOLD
