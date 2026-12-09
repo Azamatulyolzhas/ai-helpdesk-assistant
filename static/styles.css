@@ -10,6 +10,12 @@
   --on-primary-container: #041E49;
   --secondary-container: #C2E7FF;
 
+  /* Третичный акцент (фиолетовый): дополняет основной синий */
+  --tertiary: #6750A4;
+  --tertiary-container: #EADDFF;
+  --on-tertiary-container: #21005D;
+  --tertiary-surface: #F6F2FC;
+
   --surface: #FFFFFF;
   --surface-dim: #F0F4F9;        /* фон страницы, как в Gmail/Drive */
   --surface-container: #F8FAFD;  /* плитки и вложенные блоки */
@@ -83,8 +89,8 @@ h1, h2, h3, p { margin: 0; }
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--primary-container);
-  color: var(--primary);
+  background: var(--tertiary-container);
+  color: var(--tertiary);
 }
 
 .brand__title { font-size: 22px; font-weight: 400; color: var(--on-surface-variant); }
@@ -217,9 +223,9 @@ textarea[aria-invalid="true"] {
 }
 .chip:hover { background: var(--surface-high); }
 .chip[aria-pressed="true"] {
-  background: var(--secondary-container);
-  border-color: var(--secondary-container);
-  color: var(--on-primary-container);
+  background: var(--tertiary-container);
+  border-color: var(--tertiary-container);
+  color: var(--on-tertiary-container);
 }
 
 /* ===== Кнопки ===== */
@@ -296,7 +302,7 @@ textarea[aria-invalid="true"] {
   cursor: pointer;
 }
 .history__item:hover { background: var(--surface-dim); }
-.history__item[aria-current="true"] { background: var(--primary-container); }
+.history__item[aria-current="true"] { background: var(--tertiary-container); }
 
 .history__summary {
   font-weight: 500;
@@ -344,7 +350,7 @@ textarea[aria-invalid="true"] {
   text-align: center;
   color: var(--on-surface-variant);
 }
-.state-empty svg { color: var(--primary); margin-bottom: 8px; }
+.state-empty svg { color: var(--tertiary); margin-bottom: 8px; }
 .state-empty__title { font-size: 16px; font-weight: 500; color: var(--on-surface); }
 
 /* Скелетон */
@@ -459,8 +465,8 @@ textarea[aria-invalid="true"] {
   min-height: 24px;
   padding: 2px 8px;
   border-radius: 6px;
-  background: var(--surface-high);
-  color: var(--on-surface-variant);
+  background: var(--tertiary-surface);
+  color: var(--tertiary);
   font-size: 12px;
 }
 
@@ -475,8 +481,8 @@ textarea[aria-invalid="true"] {
 }
 
 /* Линейный индикатор Material */
-.bar { height: 4px; border-radius: 2px; background: var(--primary-container); overflow: hidden; }
-.bar__fill { height: 100%; background: var(--primary); border-radius: 2px; }
+.bar { height: 4px; border-radius: 2px; background: var(--tertiary-container); overflow: hidden; }
+.bar__fill { height: 100%; background: var(--tertiary); border-radius: 2px; }
 
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: step; }
 
@@ -495,8 +501,8 @@ textarea[aria-invalid="true"] {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  background: var(--tertiary-container);
+  color: var(--on-tertiary-container);
   font-size: 12px;
   font-weight: 500;
 }
