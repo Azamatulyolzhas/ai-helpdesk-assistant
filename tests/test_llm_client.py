@@ -93,3 +93,15 @@ def test_unavailable_model_is_not_retried():
     with pytest.raises(LLMAuthError, match="GEMINI_MODEL"):
         generate(client)
     assert models.calls == 1
+
+
+def test_daily_quota_is_not_retried():
+    error = api_error(
+        errors.ClientError, 429,
+        "Quota exceeded, quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+    )
+    client, models, sleeps = make_client(error)
+    with pytest.raises(LLMRateLimitError, match="дневной лимит"):
+        generate(client)
+    assert models.calls == 1
+    assert sleeps == []

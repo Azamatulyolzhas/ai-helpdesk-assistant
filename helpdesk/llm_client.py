@@ -82,6 +82,12 @@ class GeminiClient:
                 )
                 return response.text or ""
             except errors.ClientError as exc:
+                if exc.code == 429 and "PerDay" in str(exc):
+                    # Дневная квота: повтор через пару секунд не поможет.
+                    raise LLMRateLimitError(
+                        f"Исчерпан дневной лимит запросов к модели {self.model}. "
+                        "Смените модель в GEMINI_MODEL (.env) или повторите завтра."
+                    ) from exc
                 if exc.code == 429:
                     last_error = LLMRateLimitError(
                         "Превышен лимит запросов к LLM. Подождите минуту и повторите."
