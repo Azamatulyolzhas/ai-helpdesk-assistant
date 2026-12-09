@@ -19,6 +19,7 @@ from helpdesk.prompts import SYSTEM_PROMPT, build_fix_message, build_messages
 from helpdesk.sanitizer import prepare_ticket
 from helpdesk.schemas import (
     ASSIGNMENT_GROUPS,
+    LOW_CONFIDENCE_THRESHOLD,
     LLMAnalysis,
     Priority,
     Scope,
@@ -29,7 +30,6 @@ from helpdesk.schemas import (
 logger = logging.getLogger(__name__)
 
 MAX_FIX_ATTEMPTS = 2  # сколько раз просим LLM исправить невалидный ответ
-LOW_CONFIDENCE_THRESHOLD = 60  # ниже этого считаем уверенность модели низкой
 
 # Тексты предупреждений для интерфейса по машинным кодам флагов.
 WARNING_MESSAGES = {

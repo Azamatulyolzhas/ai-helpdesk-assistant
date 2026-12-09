@@ -78,6 +78,46 @@ def test_clarification_without_questions_is_invalid(answer):
     assert len(llm.calls) == 2
 
 
+@pytest.mark.parametrize("confidence, valid", [(59, True), (60, False), (90, False)])
+def test_clarification_requires_low_confidence(answer, confidence, valid):
+    from pydantic import ValidationError
+
+    from helpdesk.schemas import LLMAnalysis
+
+    data = dict(
+        answer,
+        needs_clarification=True,
+        confidence=confidence,
+        clarifying_questions=["Что именно не работает?"],
+    )
+    if valid:
+        LLMAnalysis(**data)
+    else:
+        with pytest.raises(ValidationError, match="confidence"):
+            LLMAnalysis(**data)
+
+
+def test_confident_clarification_is_sent_back_for_fix(answer):
+    bad = dict(
+        answer, needs_clarification=True, confidence=85,
+        clarifying_questions=["Что именно не работает?"],
+    )
+    good = dict(bad, confidence=40)
+    llm = FakeLLM(to_json(bad), to_json(good))
+    card = classify_ticket("Всё сломалось", llm=llm)
+    assert len(llm.calls) == 2
+    assert card.confidence == 40
+
+
+def test_few_shot_clarification_examples_have_low_confidence():
+    from helpdesk.prompts import FEW_SHOT_EXAMPLES
+    from helpdesk.schemas import LOW_CONFIDENCE_THRESHOLD
+
+    unclear = [ex for _, ex in FEW_SHOT_EXAMPLES if ex["needs_clarification"]]
+    assert unclear, "в few-shot должен быть пример с уточняющими вопросами"
+    assert all(ex["confidence"] < LOW_CONFIDENCE_THRESHOLD for ex in unclear)
+
+
 def test_unclear_ticket_gets_awaiting_status(answer):
     answer.update(
         needs_clarification=True,

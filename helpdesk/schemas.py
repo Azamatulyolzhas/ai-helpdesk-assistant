@@ -13,6 +13,10 @@ from enum import Enum
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+# Ниже этого порога уверенность модели считается низкой. Если модели нужны
+# уточнения, уверенность обязана быть ниже порога: одно не сочетается с другим.
+LOW_CONFIDENCE_THRESHOLD = 60
+
 
 class Category(str, Enum):
     ACTIVE_DIRECTORY = "Active Directory / учётные записи"
@@ -142,6 +146,11 @@ class LLMAnalysis(BaseModel):
         if self.needs_clarification and not self.clarifying_questions:
             raise ValueError(
                 "needs_clarification = true, но clarifying_questions пустой"
+            )
+        if self.needs_clarification and self.confidence >= LOW_CONFIDENCE_THRESHOLD:
+            raise ValueError(
+                f"needs_clarification = true, но confidence = {self.confidence}: "
+                f"при нехватке информации confidence должен быть ниже {LOW_CONFIDENCE_THRESHOLD}"
             )
         return self
 
