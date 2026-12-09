@@ -140,7 +140,7 @@ class GroqClient:
                     raise LLMAuthError("API-ключ Groq недействителен. Проверьте .env.")
                 if status == 404:
                     raise LLMAuthError(
-                        f"Модель {self.model} недоступна в Groq. Укажите другую в GROQ_MODEL (.env)."
+                        f"Модель {self.model} недоступна в Groq. Укажите другую в GROQ_MODELS (.env)."
                     )
                 if status == 429:
                     retry_after = float(response.headers.get("retry-after", delay))

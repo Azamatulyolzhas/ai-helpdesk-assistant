@@ -177,6 +177,13 @@ def test_groq_invalid_key_is_not_retried():
     assert len(requests) == 1
 
 
+def test_groq_unknown_model_points_to_groq_models_setting():
+    client, requests, _ = make_groq(httpx.Response(404, json={"error": {"message": "not found"}}))
+    with pytest.raises(LLMAuthError, match=r"GROQ_MODELS \(\.env\)"):
+        groq_generate(client)
+    assert len(requests) == 1
+
+
 def test_groq_server_errors_and_timeouts_are_retried():
     client, requests, sleeps = make_groq(
         httpx.Response(503), httpx.ReadTimeout("timeout"), httpx.Response(503),
