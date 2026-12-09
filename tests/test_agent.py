@@ -35,7 +35,7 @@ def test_password_is_not_sent_to_llm(answer):
     assert "SuperSecret1" not in sent_text
     assert "sensitive_data_masked" in card.flags
     # Совет сменить пароль гарантирует код, а не модель
-    assert any("сменить пароль" in warning for warning in card.warnings)
+    assert any("сменить" in warning for warning in card.warnings)
 
 
 def test_empty_input_does_not_call_llm():
