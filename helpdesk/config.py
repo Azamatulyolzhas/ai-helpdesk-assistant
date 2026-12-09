@@ -20,6 +20,7 @@ class ConfigError(Exception):
 class Settings:
     api_key: str
     model: str
+    thinking_level: str
     timeout_seconds: int
     max_retries: int
     max_ticket_length: int
@@ -33,7 +34,10 @@ def get_settings() -> Settings:
         )
     return Settings(
         api_key=api_key,
-        model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
+        # Скрытое «размышление» модели: low даёт ответ за ~3 с вместо ~30 с.
+        # Явное рассуждение у нас и так есть — поле analysis в JSON.
+        thinking_level=os.getenv("GEMINI_THINKING_LEVEL", "low"),
         timeout_seconds=int(os.getenv("LLM_TIMEOUT_SECONDS", "30")),
         max_retries=int(os.getenv("LLM_MAX_RETRIES", "2")),
         max_ticket_length=get_max_ticket_length(),

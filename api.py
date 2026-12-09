@@ -101,5 +101,13 @@ def health() -> dict:
 def analyze(request: AnalyzeRequest) -> TicketCard:
     try:
         return classify_ticket(request.text)
+    except (ConfigError, LLMAuthError) as exc:
+        # Проверка по метаданным не ловит, например, модель, закрытую для генерации.
+        # Если генерация сказала «нет доступа» — сразу показываем это в шапке.
+        _health_cache.update(
+            checked_at=time.monotonic(),
+            result={"status": "ok", "llm": "unavailable", "model": None, "detail": str(exc)},
+        )
+        raise HTTPException(status_code=500, detail=str(exc))
     except tuple(ERROR_STATUS_CODES) as exc:
         raise HTTPException(status_code=ERROR_STATUS_CODES[type(exc)], detail=str(exc))

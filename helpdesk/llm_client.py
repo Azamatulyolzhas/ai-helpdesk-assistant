@@ -31,6 +31,7 @@ TEMPERATURE = 0.1  # низкая температура: классификац
 class GeminiClient:
     def __init__(self, settings: Settings, sleep: Callable[[float], None] = time.sleep):
         self.model = settings.model
+        self.thinking_level = settings.thinking_level
         self.max_retries = settings.max_retries
         self.sleep = sleep
         self.client = genai.Client(
@@ -70,6 +71,7 @@ class GeminiClient:
             temperature=TEMPERATURE,
             response_mime_type="application/json",
             response_schema=response_schema,  # Gemini ограничивает ответ этой схемой
+            thinking_config=types.ThinkingConfig(thinking_level=self.thinking_level.upper()),
         )
 
         last_error: LLMError | None = None
@@ -84,6 +86,11 @@ class GeminiClient:
                     last_error = LLMRateLimitError(
                         "Превышен лимит запросов к LLM. Подождите минуту и повторите."
                     )
+                elif exc.code == 404:
+                    raise LLMAuthError(
+                        f"Модель {self.model} недоступна для этого API-ключа. "
+                        "Укажите другую модель в GEMINI_MODEL (.env)."
+                    ) from exc
                 elif exc.code in (401, 403) or "API key not valid" in str(exc):
                     raise LLMAuthError(
                         "API-ключ Gemini недействителен или нет доступа к модели. Проверьте .env."

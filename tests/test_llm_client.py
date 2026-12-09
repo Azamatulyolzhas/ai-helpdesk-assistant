@@ -33,7 +33,7 @@ class FakeModels:
 
 def make_client(*outcomes, max_retries=2):
     settings = Settings(
-        api_key="test-key", model="test-model", timeout_seconds=5,
+        api_key="test-key", model="test-model", thinking_level="low", timeout_seconds=5,
         max_retries=max_retries, max_ticket_length=1000,
     )
     sleeps: list[float] = []
@@ -86,3 +86,10 @@ def test_invalid_key_is_not_retried():
 def test_empty_response_returns_empty_string():
     client, _, _ = make_client(None)
     assert generate(client) == ""
+
+
+def test_unavailable_model_is_not_retried():
+    client, models, _ = make_client(api_error(errors.ClientError, 404, "model not found"))
+    with pytest.raises(LLMAuthError, match="GEMINI_MODEL"):
+        generate(client)
+    assert models.calls == 1

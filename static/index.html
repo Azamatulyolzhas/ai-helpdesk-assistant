@@ -1,1 +1,222 @@
-<!DOCTYPE html><title>HelpDesk AI</title>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HelpDesk AI — ассистент 1-й линии поддержки</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23990AE3'/%3E%3Cpath d='M6 14v-2a6 6 0 0 1 12 0v2' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <!-- Шапка -->
+  <header class="topbar">
+    <div class="container topbar__inner">
+      <div class="brand">
+        <span class="brand__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 14v-2a9 9 0 0 1 18 0v2"/>
+            <path d="M21 15a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2z"/>
+            <path d="M3 15a2 2 0 0 0 2 2h1v-6H5a2 2 0 0 0-2 2z"/>
+            <path d="M19 17v1a3 3 0 0 1-3 3h-3"/>
+          </svg>
+        </span>
+        <div>
+          <div class="brand__title">HelpDesk AI</div>
+          <div class="brand__subtitle">Ассистент 1-й линии поддержки</div>
+        </div>
+      </div>
+      <div class="topbar__status">
+        <span class="pill" id="llm-status">
+          <span class="dot" id="llm-dot" aria-hidden="true"></span>
+          <span id="llm-status-text">Проверяю LLM…</span>
+        </span>
+        <span class="pill mono" id="model-name" title="Модель LLM">—</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container layout">
+    <!-- Левая колонка -->
+    <div class="left">
+      <section class="card" aria-labelledby="new-ticket-title">
+        <h2 class="card__title" id="new-ticket-title">Новое обращение</h2>
+
+        <form id="ticket-form" novalidate>
+          <label class="field-label" for="ticket-text">Опишите проблему</label>
+          <textarea id="ticket-text" rows="6" maxlength="4000"
+                    aria-describedby="ticket-hint ticket-error"
+                    placeholder="Например: не могу войти в Windows, пишет, что учётная запись заблокирована"></textarea>
+          <div class="field-meta">
+            <span id="ticket-hint" class="hint">Что не работает · текст ошибки · сколько людей затронуто</span>
+            <span id="char-counter" class="hint mono" aria-live="polite">0 / 4000</span>
+          </div>
+          <p id="ticket-error" class="field-error" role="alert" hidden></p>
+
+          <div class="examples">
+            <div class="examples__label" id="examples-label">Примеры</div>
+            <div class="chips" id="examples" role="group" aria-labelledby="examples-label"></div>
+          </div>
+
+          <button type="submit" class="btn btn--primary btn--block" id="analyze-btn">
+            <svg class="btn__icon" id="analyze-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>
+              <path d="M19 3v4M17 5h4M5 17v4M3 19h4"/>
+            </svg>
+            <span class="spinner" id="analyze-spinner" aria-hidden="true" hidden></span>
+            <span id="analyze-label">Анализировать</span>
+          </button>
+          <p class="hint hint--center">или Ctrl + Enter</p>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="history-title">
+        <h2 class="card__title" id="history-title">Последние заявки</h2>
+        <p class="hint" id="history-empty">Пока нет заявок в этой сессии</p>
+        <ul class="history" id="history"></ul>
+      </section>
+    </div>
+
+    <!-- Правая колонка: карточка заявки -->
+    <section class="card result" id="result" aria-live="polite" aria-busy="false">
+
+      <!-- Пустое состояние -->
+      <div class="state-empty" id="state-empty">
+        <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 12h-6l-2 3h-4l-2-3H2"/>
+          <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+        </svg>
+        <p class="state-empty__title">Введите обращение или выберите пример</p>
+        <p class="hint">Здесь появится карточка заявки: категория, приоритет, рекомендации</p>
+      </div>
+
+      <!-- Загрузка: скелетон -->
+      <div class="skeleton" id="state-loading" hidden aria-label="Анализирую обращение">
+        <div class="sk sk--line sk--short"></div>
+        <div class="sk sk--title"></div>
+        <div class="sk-tiles">
+          <div class="sk sk--tile"></div><div class="sk sk--tile"></div>
+          <div class="sk sk--tile"></div><div class="sk sk--tile"></div>
+        </div>
+        <div class="sk sk--line"></div>
+        <div class="sk sk--line"></div>
+        <div class="sk sk--line sk--short"></div>
+      </div>
+
+      <!-- Ошибка -->
+      <div class="state-error" id="state-error" hidden>
+        <div class="alert alert--error" role="alert">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+          </svg>
+          <div>
+            <p class="alert__title">Не удалось обработать обращение</p>
+            <p id="error-text"></p>
+          </div>
+        </div>
+        <button type="button" class="btn btn--secondary" id="retry-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>
+          </svg>
+          Повторить
+        </button>
+      </div>
+
+      <!-- Результат -->
+      <div id="state-result" hidden>
+        <div class="ticket-head">
+          <div>
+            <div class="ticket-head__meta mono" id="ticket-meta"></div>
+            <h2 class="ticket-head__title" id="ticket-summary"></h2>
+          </div>
+          <div class="badges">
+            <span class="badge" id="priority-badge"></span>
+            <span class="badge" id="status-badge"></span>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Вид карточки">
+          <button type="button" class="tab" role="tab" id="tab-card" aria-selected="true" aria-controls="panel-card">Карточка</button>
+          <button type="button" class="tab" role="tab" id="tab-json" aria-selected="false" aria-controls="panel-json" tabindex="-1">JSON</button>
+        </div>
+
+        <div id="panel-card" role="tabpanel" aria-labelledby="tab-card">
+          <dl class="tiles">
+            <div class="tile"><dt>Категория</dt><dd id="tile-category"></dd></div>
+            <div class="tile"><dt>Тип</dt><dd id="tile-type"></dd></div>
+            <div class="tile"><dt>Группа назначения</dt><dd id="tile-group"></dd></div>
+            <div class="tile"><dt>Охват</dt><dd id="tile-scope"></dd></div>
+          </dl>
+
+          <div class="two-col">
+            <div>
+              <h3 class="section-title" id="priority-title"></h3>
+              <p class="text" id="priority-reason"></p>
+
+              <h3 class="section-title">Обоснование</h3>
+              <p class="text" id="reasoning"></p>
+              <div class="signals" id="signals"></div>
+
+              <div class="confidence">
+                <div class="confidence__head">
+                  <span>Уверенность модели</span>
+                  <span class="mono" id="confidence-value"></span>
+                </div>
+                <div class="bar" id="confidence-bar" role="progressbar" aria-label="Уверенность модели" aria-valuemin="0" aria-valuemax="100">
+                  <div class="bar__fill" id="confidence-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="section-title">Рекомендации — первые шаги</h3>
+              <ol class="steps" id="recommendations"></ol>
+
+              <div id="additional-block" hidden>
+                <h3 class="section-title">Другие проблемы в обращении</h3>
+                <p class="hint">Для них лучше завести отдельные заявки</p>
+                <ul class="plain-list" id="additional-issues"></ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="clarify" id="clarify-block" hidden>
+            <h3 class="clarify__title">Нужно уточнить у пользователя</h3>
+            <ul class="plain-list" id="clarify-list"></ul>
+          </div>
+
+          <ul class="warnings" id="warnings"></ul>
+
+          <div class="actions">
+            <button type="button" class="btn btn--secondary" id="download-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>
+              </svg>
+              Скачать JSON
+            </button>
+            <button type="button" class="btn btn--secondary" data-copy-json>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              Копировать JSON
+            </button>
+          </div>
+        </div>
+
+        <div id="panel-json" role="tabpanel" aria-labelledby="tab-json" hidden>
+          <div class="json-box">
+            <button type="button" class="btn btn--dark" data-copy-json>Копировать</button>
+            <pre class="mono" id="json-output" tabindex="0"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

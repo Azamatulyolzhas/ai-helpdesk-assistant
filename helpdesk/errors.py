@@ -17,7 +17,7 @@ class LLMError(HelpDeskError):
 
 
 class LLMAuthError(LLMError):
-    """API-ключ недействителен или нет доступа к модели."""
+    """Проблема доступа: ключ недействителен или модель недоступна. Повтор не поможет."""
 
 
 class LLMRateLimitError(LLMError):
