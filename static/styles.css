@@ -1,36 +1,38 @@
-/* Стиль по мотивам Material Design 3 (дизайн-система Google):
-   светлые поверхности, шрифт Roboto, кнопки-«пилюли», тональные чипы. */
+/* Структура по мотивам Material Design 3 (шрифт Roboto, кнопки-«пилюли», тональные чипы)
+   в фирменной палитре Kcell. Логотип и название бренда не используются. */
 
 /* ===== Токены ===== */
 :root {
-  --primary: #0B57D0;
-  --primary-hover: #0842A0;
+  /* Основные цвета — фирменная палитра Kcell */
+  --primary: #990AE3;
+  --primary-hover: #7A08B8;
   --on-primary: #FFFFFF;
-  --primary-container: #D3E3FD;
-  --on-primary-container: #041E49;
-  --secondary-container: #C2E7FF;
+  --primary-container: #EFE3FA;
+  --on-primary-container: #4A1464;
+  --secondary-container: #F3ECFA;
 
-  /* Третичный акцент (фиолетовый): дополняет основной синий */
-  --tertiary: #6750A4;
-  --tertiary-container: #EADDFF;
-  --on-tertiary-container: #21005D;
-  --tertiary-surface: #F6F2FC;
+  /* Третичный акцент — тёмно-фиолетовый */
+  --tertiary: #7A08B8;
+  --tertiary-container: #EFE3FA;
+  --on-tertiary-container: #4A1464;
+  --tertiary-surface: #F3ECFA;
+  --brand-dark: #4A1464;
 
   --surface: #FFFFFF;
-  --surface-dim: #F0F4F9;        /* фон страницы, как в Gmail/Drive */
-  --surface-container: #F8FAFD;  /* плитки и вложенные блоки */
-  --surface-high: #E9EEF6;       /* наведение, нажатое состояние */
-  --on-surface: #1F1F1F;
-  --on-surface-variant: #444746;
-  --outline: #747775;
-  --outline-variant: #C4C7C5;
+  --surface-dim: #F6F3FA;        /* фон страницы */
+  --surface-container: #F8F4FC;  /* плитки и вложенные блоки */
+  --surface-high: #EFE3FA;       /* наведение */
+  --on-surface: #1E1528;
+  --on-surface-variant: #5E5670;
+  --outline: #8C819B;            /* рамки полей: контраст ≥ 3:1 */
+  --outline-variant: #E6DEEF;
 
-  --critical-bg: #FCE8E6; --critical-text: #B3261E;
-  --high-bg: #FFEFE0;     --high-text: #8C4A00;
-  --medium-bg: #FEF7E0;   --medium-text: #6E5200;
-  --low-bg: #E6F4EA;      --low-text: #146C2E;
-  --new-bg: #D3E3FD;      --new-text: #041E49;
-  --gray-bg: #E9EEF6;     --gray-text: #444746;
+  --critical-bg: #FDE4E4; --critical-text: #A3161D;
+  --high-bg: #FDEBDD;     --high-text: #9A3B05;
+  --medium-bg: #FFF4D6;   --medium-text: #7A5200;
+  --low-bg: #E3F5EC;      --low-text: #0B6B3E;
+  --new-bg: #EFE3FA;      --new-text: #6A0AA0;
+  --gray-bg: #ECEAF0;     --gray-text: #4A4458;
 
   --radius-card: 16px;
   --radius-field: 8px;
@@ -89,11 +91,11 @@ h1, h2, h3, p { margin: 0; }
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--tertiary-container);
-  color: var(--tertiary);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
-.brand__title { font-size: 22px; font-weight: 400; color: var(--on-surface-variant); }
+.brand__title { font-size: 22px; font-weight: 500; color: var(--brand-dark); }
 .brand__subtitle { font-size: 12px; color: var(--on-surface-variant); }
 
 .topbar__status { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -257,9 +259,9 @@ textarea[aria-invalid="true"] {
 .btn--secondary {
   background: transparent;
   border-color: var(--outline);
-  color: var(--primary);
+  color: var(--tertiary);
 }
-.btn--secondary:hover { background: #F2F6FC; }
+.btn--secondary:hover { background: var(--surface-container); }
 
 .btn--dark {
   height: 32px;
@@ -390,7 +392,7 @@ textarea[aria-invalid="true"] {
 }
 
 .ticket-head__meta { font-size: 12px; color: var(--on-surface-variant); }
-.ticket-head__title { font-size: 22px; font-weight: 400; margin-top: 4px; }
+.ticket-head__title { font-size: 22px; font-weight: 400; margin-top: 4px; color: var(--brand-dark); }
 
 /* Вкладки Material: индикатор 3px со скруглёнными верхними углами */
 .tabs {
@@ -412,7 +414,7 @@ textarea[aria-invalid="true"] {
   cursor: pointer;
 }
 .tab:hover { background: var(--surface-container); }
-.tab[aria-selected="true"] { color: var(--primary); }
+.tab[aria-selected="true"] { color: var(--tertiary); }
 .tab[aria-selected="true"]::after {
   content: "";
   position: absolute;
@@ -421,7 +423,7 @@ textarea[aria-invalid="true"] {
   bottom: 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
-  background: var(--primary);
+  background: var(--tertiary);
 }
 
 .tiles {
@@ -482,7 +484,7 @@ textarea[aria-invalid="true"] {
 
 /* Линейный индикатор Material */
 .bar { height: 4px; border-radius: 2px; background: var(--tertiary-container); overflow: hidden; }
-.bar__fill { height: 100%; background: var(--tertiary); border-radius: 2px; }
+.bar__fill { height: 100%; background: var(--primary); border-radius: 2px; }
 
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: step; }
 
@@ -501,8 +503,8 @@ textarea[aria-invalid="true"] {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--tertiary-container);
-  color: var(--on-tertiary-container);
+  background: var(--primary);
+  color: var(--on-primary);
   font-size: 12px;
   font-weight: 500;
 }
@@ -544,7 +546,7 @@ textarea[aria-invalid="true"] {
 
 .json-box {
   position: relative;
-  background: #1F1F1F;
+  background: var(--on-surface);
   border-radius: 12px;
   padding: 16px;
 }
@@ -552,7 +554,7 @@ textarea[aria-invalid="true"] {
 .json-box pre {
   margin: 0;
   padding-top: 32px;
-  color: #E3E3E3;
+  color: #EADCF7;
   font-size: 13px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -569,8 +571,8 @@ textarea[aria-invalid="true"] {
   min-width: 288px;
   padding: 14px 16px;
   border-radius: 4px;
-  background: #303030;
-  color: #F2F2F2;
+  background: var(--brand-dark);
+  color: #FFFFFF;
   font-size: 14px;
   box-shadow: 0 2px 6px 2px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.3);
 }
